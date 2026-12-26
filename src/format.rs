@@ -94,13 +94,8 @@ impl TernaryCheckpoint {
         packed_data: Vec<u32>,
         merkle_root: Hash,
     ) -> Self {
-        let header = CheckpointHeader::new(
-            shape,
-            num_trits,
-            threshold,
-            scales.len(),
-            packed_data.len(),
-        );
+        let header =
+            CheckpointHeader::new(shape, num_trits, threshold, scales.len(), packed_data.len());
         Self {
             header,
             scales,
@@ -165,14 +160,8 @@ mod tests {
     #[test]
     fn test_checkpoint_serialize_deserialize() {
         let merkle_root = [0xAB_u8; 32];
-        let checkpoint = TernaryCheckpoint::new(
-            vec![2, 4],
-            8,
-            0.2,
-            vec![1.5],
-            vec![0xDEADBEEF],
-            merkle_root,
-        );
+        let checkpoint =
+            TernaryCheckpoint::new(vec![2, 4], 8, 0.2, vec![1.5], vec![0xDEADBEEF], merkle_root);
 
         let bytes = checkpoint.serialize().unwrap();
         let restored = TernaryCheckpoint::deserialize(&bytes).unwrap();
@@ -207,14 +196,7 @@ mod tests {
 
     #[test]
     fn test_empty_checkpoint() {
-        let checkpoint = TernaryCheckpoint::new(
-            vec![],
-            0,
-            0.2,
-            vec![1.0],
-            vec![],
-            [0u8; 32],
-        );
+        let checkpoint = TernaryCheckpoint::new(vec![], 0, 0.2, vec![1.0], vec![], [0u8; 32]);
         let bytes = checkpoint.serialize().unwrap();
         let restored = TernaryCheckpoint::deserialize(&bytes).unwrap();
         assert_eq!(restored.header.num_trits, 0);

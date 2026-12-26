@@ -130,14 +130,33 @@ mod tests {
     #[test]
     fn test_pack_sixteen_trits() {
         // 16 weights → exactly 1 u32
-        let weights: Vec<f32> = (0..16).map(|i| {
-            if i % 3 == 0 { 1.0 } else if i % 3 == 1 { -1.0 } else { 0.05 }
-        }).collect();
+        let weights: Vec<f32> = (0..16)
+            .map(|i| {
+                if i % 3 == 0 {
+                    1.0
+                } else if i % 3 == 1 {
+                    -1.0
+                } else {
+                    0.05
+                }
+            })
+            .collect();
         let result = pack(&weights);
         assert_eq!(result.len(), 1);
         for i in 0..16 {
-            let expected = if i % 3 == 0 { 1 } else if i % 3 == 1 { -1 } else { 0 };
-            assert_eq!(extract_trit(result[0], i), expected, "mismatch at position {}", i);
+            let expected = if i % 3 == 0 {
+                1
+            } else if i % 3 == 1 {
+                -1
+            } else {
+                0
+            };
+            assert_eq!(
+                extract_trit(result[0], i),
+                expected,
+                "mismatch at position {}",
+                i
+            );
         }
     }
 
@@ -174,16 +193,21 @@ mod tests {
 
     #[test]
     fn test_pack_large() {
-        let weights: Vec<f32> = (0..1000).map(|i| {
-            if i % 2 == 0 { 1.0f32 } else { -1.0f32 }
-        }).collect();
+        let weights: Vec<f32> = (0..1000)
+            .map(|i| if i % 2 == 0 { 1.0f32 } else { -1.0f32 })
+            .collect();
         let result = pack(&weights);
         assert_eq!(result.len(), (1000 + 15) / 16); // 63
         for i in 0..1000 {
             let expected: i8 = if i % 2 == 0 { 1 } else { -1 };
             let word_idx = i / 16;
             let bit_pos = i % 16;
-            assert_eq!(extract_trit(result[word_idx], bit_pos), expected, "mismatch at {}", i);
+            assert_eq!(
+                extract_trit(result[word_idx], bit_pos),
+                expected,
+                "mismatch at {}",
+                i
+            );
         }
     }
 }

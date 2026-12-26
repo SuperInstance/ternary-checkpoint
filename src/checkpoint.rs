@@ -147,7 +147,11 @@ impl CheckpointManager {
         };
 
         let unpacked = if scales.len() == checkpoint.header.num_trits {
-            unpack::unpack_with_scales(&checkpoint.packed_data, checkpoint.header.num_trits, Some(&scales))
+            unpack::unpack_with_scales(
+                &checkpoint.packed_data,
+                checkpoint.header.num_trits,
+                Some(&scales),
+            )
         } else {
             unpack::unpack_with_scale(
                 &checkpoint.packed_data,

@@ -7,7 +7,10 @@ pub enum CalibrationMode {
     PerTensor,
     /// One scale factor per output channel.
     /// Requires specifying the channel dimension size.
-    PerChannel { channel_dim: usize, channel_size: usize },
+    PerChannel {
+        channel_dim: usize,
+        channel_size: usize,
+    },
 }
 
 /// Calibrator for finding optimal thresholds and scaling factors.
@@ -91,7 +94,10 @@ impl Calibrator {
             CalibrationMode::PerTensor => {
                 vec![self.per_tensor_scale(weights)]
             }
-            CalibrationMode::PerChannel { channel_dim: _, channel_size } => {
+            CalibrationMode::PerChannel {
+                channel_dim: _,
+                channel_size,
+            } => {
                 let num_channels = *channel_size;
                 let per_channel_len = weights.len() / num_channels;
                 let mut scales = Vec::with_capacity(num_channels);
@@ -184,7 +190,11 @@ mod tests {
         weights.extend(vec![0.01f32; 50]);
         let t = cal.find_optimal_threshold(&weights);
         // Should find a threshold between 0.01 and 1.5
-        assert!(t >= 0.0 && t <= 2.0, "threshold {} out of expected range", t);
+        assert!(
+            t >= 0.0 && t <= 2.0,
+            "threshold {} out of expected range",
+            t
+        );
     }
 
     #[test]
@@ -197,14 +207,26 @@ mod tests {
         let weights = vec![1.0, -1.0, 3.0, -3.0];
         let scales = cal.per_channel_scales(&weights);
         assert_eq!(scales.len(), 2);
-        assert!((scales[0] - 1.0).abs() < 1e-5, "channel 0 scale: {}", scales[0]);
-        assert!((scales[1] - 3.0).abs() < 1e-5, "channel 1 scale: {}", scales[1]);
+        assert!(
+            (scales[0] - 1.0).abs() < 1e-5,
+            "channel 0 scale: {}",
+            scales[0]
+        );
+        assert!(
+            (scales[1] - 3.0).abs() < 1e-5,
+            "channel 1 scale: {}",
+            scales[1]
+        );
     }
 
     #[test]
     fn test_compute_mse() {
         let mse = compute_mse(&[1.0, -1.0, 0.0], 0.5);
-        assert!(mse < 1e-5, "MSE should be near zero for exact values, got {}", mse);
+        assert!(
+            mse < 1e-5,
+            "MSE should be near zero for exact values, got {}",
+            mse
+        );
     }
 
     #[test]

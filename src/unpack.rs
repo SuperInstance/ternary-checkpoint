@@ -84,7 +84,13 @@ mod tests {
         // Expected ternary: +1, -1, 0, -1, +1, -1, 0, 0
         let expected = vec![1.0, -1.0, 0.0, -1.0, 1.0, -1.0, 0.0, 0.0];
         for (i, (&u, &e)) in unpacked.iter().zip(expected.iter()).enumerate() {
-            assert!((u - e).abs() < 1e-6, "mismatch at {}: got {} expected {}", i, u, e);
+            assert!(
+                (u - e).abs() < 1e-6,
+                "mismatch at {}: got {} expected {}",
+                i,
+                u,
+                e
+            );
         }
     }
 
@@ -95,7 +101,13 @@ mod tests {
         let unpacked = unpack_with_scale(&packed, 3, 2.5);
         let expected = vec![2.5, -2.5, 0.0];
         for (i, (&u, &e)) in unpacked.iter().zip(expected.iter()).enumerate() {
-            assert!((u - e).abs() < 1e-6, "mismatch at {}: got {} expected {}", i, u, e);
+            assert!(
+                (u - e).abs() < 1e-6,
+                "mismatch at {}: got {} expected {}",
+                i,
+                u,
+                e
+            );
         }
     }
 
@@ -107,7 +119,13 @@ mod tests {
         let unpacked = unpack_with_scales(&packed, 4, Some(&scales));
         let expected = vec![1.0, -2.0, 0.0, 0.5];
         for (i, (&u, &e)) in unpacked.iter().zip(expected.iter()).enumerate() {
-            assert!((u - e).abs() < 1e-6, "mismatch at {}: got {} expected {}", i, u, e);
+            assert!(
+                (u - e).abs() < 1e-6,
+                "mismatch at {}: got {} expected {}",
+                i,
+                u,
+                e
+            );
         }
     }
 
@@ -121,13 +139,13 @@ mod tests {
 
     #[test]
     fn test_round_trip_large() {
-        let weights: Vec<f32> = (0..1000).map(|i| {
-            match i % 3 {
+        let weights: Vec<f32> = (0..1000)
+            .map(|i| match i % 3 {
                 0 => 1.5f32,
                 1 => -2.0f32,
                 _ => 0.01f32,
-            }
-        }).collect();
+            })
+            .collect();
         let packed = pack(&weights);
         let unpacked = unpack(&packed, weights.len());
         for (i, &v) in unpacked.iter().enumerate() {

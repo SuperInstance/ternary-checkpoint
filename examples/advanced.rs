@@ -16,19 +16,19 @@ fn main() {
     println!("Model: TernaryMiniBERT\n");
 
     let layers: Vec<(&str, usize, usize)> = vec![
-        ("token_embedding", 30522, 128),   // vocabulary × hidden
-        ("position_embedding", 512, 128),  // max_seq × hidden
+        ("token_embedding", 30522, 128),  // vocabulary × hidden
+        ("position_embedding", 512, 128), // max_seq × hidden
         ("layer_0_attention_q", 128, 128),
         ("layer_0_attention_k", 128, 128),
         ("layer_0_attention_v", 128, 128),
-        ("layer_0_ffn_1", 128, 512),       // expansion
-        ("layer_0_ffn_2", 512, 128),       // projection back
+        ("layer_0_ffn_1", 128, 512), // expansion
+        ("layer_0_ffn_2", 512, 128), // projection back
         ("layer_1_attention_q", 128, 128),
         ("layer_1_attention_k", 128, 128),
         ("layer_1_attention_v", 128, 128),
         ("layer_1_ffn_1", 128, 512),
         ("layer_1_ffn_2", 512, 128),
-        ("classifier", 128, 2),            // binary classification head
+        ("classifier", 128, 2), // binary classification head
     ];
 
     // Generate and checkpoint all layers
@@ -118,7 +118,10 @@ fn main() {
     // "Load" — read from disk and verify
     let mut all_verified = true;
     for checkpoint in &checkpoints {
-        let saved_layer = saved.iter().find(|(n, _, _, _)| *n == checkpoint.name).unwrap();
+        let saved_layer = saved
+            .iter()
+            .find(|(n, _, _, _)| *n == checkpoint.name)
+            .unwrap();
 
         // Unpack and verify
         let restored = unpack_matrix(&saved_layer.1, checkpoint.rows, checkpoint.cols);
@@ -140,7 +143,10 @@ fn main() {
     }
 
     if all_verified {
-        println!("  ✓ All {} layers verified — lossless round-trip confirmed", checkpoints.len());
+        println!(
+            "  ✓ All {} layers verified — lossless round-trip confirmed",
+            checkpoints.len()
+        );
     }
     println!();
 

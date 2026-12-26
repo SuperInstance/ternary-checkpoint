@@ -41,7 +41,12 @@ fn main() {
         vec![1_i8, -1, 0, 1],
         vec![0_i8, 1, -1, 0],
     ];
-    println!("  Matrix: {}×{} = {} trits", weights.len(), weights[0].len(), 12);
+    println!(
+        "  Matrix: {}×{} = {} trits",
+        weights.len(),
+        weights[0].len(),
+        12
+    );
 
     let compressed = pack_matrix(&weights);
     println!("  Compressed into {} u32(s)", compressed.len());
