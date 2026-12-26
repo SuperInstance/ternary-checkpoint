@@ -145,9 +145,9 @@ mod tests {
     #[test]
     fn test_merkle_multiple_chunks() {
         // Need > 256 u32s to get multiple chunks
-        let weights: Vec<f32> = (0..5000).map(|i| {
-            if i % 2 == 0 { 1.0f32 } else { -1.0f32 }
-        }).collect();
+        let weights: Vec<f32> = (0..5000)
+            .map(|i| if i % 2 == 0 { 1.0f32 } else { -1.0f32 })
+            .collect();
         let packed = pack(&weights);
         let tree = MerkleTree::build(&packed);
         assert!(tree.leaf_count() > 1);
@@ -178,9 +178,17 @@ mod tests {
     #[test]
     fn test_merkle_verify_chunk() {
         // Create data large enough for multiple chunks
-        let weights: Vec<f32> = (0..5000).map(|i| {
-            if i % 3 == 0 { 1.0f32 } else if i % 3 == 1 { -1.0f32 } else { 0.05f32 }
-        }).collect();
+        let weights: Vec<f32> = (0..5000)
+            .map(|i| {
+                if i % 3 == 0 {
+                    1.0f32
+                } else if i % 3 == 1 {
+                    -1.0f32
+                } else {
+                    0.05f32
+                }
+            })
+            .collect();
         let packed = pack(&weights);
         let tree = MerkleTree::build(&packed);
 
@@ -191,9 +199,9 @@ mod tests {
 
     #[test]
     fn test_merkle_detect_chunk_corruption() {
-        let weights: Vec<f32> = (0..5000).map(|i| {
-            if i % 2 == 0 { 1.0f32 } else { -1.0f32 }
-        }).collect();
+        let weights: Vec<f32> = (0..5000)
+            .map(|i| if i % 2 == 0 { 1.0f32 } else { -1.0f32 })
+            .collect();
         let packed = pack(&weights);
         let tree = MerkleTree::build(&packed);
 

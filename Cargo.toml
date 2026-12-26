@@ -1,8 +1,9 @@
 [package]
 name = "ternary-checkpoint"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
+exclude = ["AGENT.md", "CLAUDE.md", "memory/", ".github/"]
 repository = "https://github.com/SuperInstance/ternary-checkpoint"
 description = "Ternary model checkpointing with 16× compression and Merkle integrity"
 

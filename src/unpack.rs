@@ -9,7 +9,10 @@ pub fn unpack(packed: &[u32], num_trits: usize) -> Vec<f32> {
 }
 
 /// Unpack with per-tensor scaling (single scale factor applied to all values).
+///
+/// Like the other functions here, returns at most 16 values per word of `packed`.
 pub fn unpack_with_scale(packed: &[u32], num_trits: usize, scale: f32) -> Vec<f32> {
+    let num_trits = num_trits.min(packed.len().saturating_mul(16));
     let mut result = Vec::with_capacity(num_trits);
     for i in 0..num_trits {
         let word_idx = i / 16;
@@ -29,6 +32,7 @@ pub fn unpack_with_scales(
     num_trits: usize,
     per_channel_scales: Option<&[f32]>,
 ) -> Vec<f32> {
+    let num_trits = num_trits.min(packed.len().saturating_mul(16));
     let mut result = Vec::with_capacity(num_trits);
 
     for i in 0..num_trits {
@@ -46,6 +50,7 @@ pub fn unpack_with_scales(
 
 /// Unpack packed data to raw i8 ternary values (-1, 0, +1).
 pub fn unpack_to_ternary(packed: &[u32], num_trits: usize) -> Vec<i8> {
+    let num_trits = num_trits.min(packed.len().saturating_mul(16));
     let mut result = Vec::with_capacity(num_trits);
     for i in 0..num_trits {
         let word_idx = i / 16;
@@ -82,9 +87,15 @@ mod tests {
         let packed = pack(&weights);
         let unpacked = unpack(&packed, weights.len());
         // Expected ternary: +1, -1, 0, -1, +1, -1, 0, 0
-        let expected = vec![1.0, -1.0, 0.0, -1.0, 1.0, -1.0, 0.0, 0.0];
+        let expected = [1.0, -1.0, 0.0, -1.0, 1.0, -1.0, 0.0, 0.0];
         for (i, (&u, &e)) in unpacked.iter().zip(expected.iter()).enumerate() {
-            assert!((u - e).abs() < 1e-6, "mismatch at {}: got {} expected {}", i, u, e);
+            assert!(
+                (u - e).abs() < 1e-6,
+                "mismatch at {}: got {} expected {}",
+                i,
+                u,
+                e
+            );
         }
     }
 
@@ -93,9 +104,15 @@ mod tests {
         let weights: Vec<f32> = vec![1.0, -1.0, 0.05];
         let packed = pack(&weights);
         let unpacked = unpack_with_scale(&packed, 3, 2.5);
-        let expected = vec![2.5, -2.5, 0.0];
+        let expected = [2.5, -2.5, 0.0];
         for (i, (&u, &e)) in unpacked.iter().zip(expected.iter()).enumerate() {
-            assert!((u - e).abs() < 1e-6, "mismatch at {}: got {} expected {}", i, u, e);
+            assert!(
+                (u - e).abs() < 1e-6,
+                "mismatch at {}: got {} expected {}",
+                i,
+                u,
+                e
+            );
         }
     }
 
@@ -105,9 +122,15 @@ mod tests {
         let packed = pack(&weights);
         let scales = vec![1.0, 2.0, 3.0, 0.5];
         let unpacked = unpack_with_scales(&packed, 4, Some(&scales));
-        let expected = vec![1.0, -2.0, 0.0, 0.5];
+        let expected = [1.0, -2.0, 0.0, 0.5];
         for (i, (&u, &e)) in unpacked.iter().zip(expected.iter()).enumerate() {
-            assert!((u - e).abs() < 1e-6, "mismatch at {}: got {} expected {}", i, u, e);
+            assert!(
+                (u - e).abs() < 1e-6,
+                "mismatch at {}: got {} expected {}",
+                i,
+                u,
+                e
+            );
         }
     }
 
@@ -121,13 +144,13 @@ mod tests {
 
     #[test]
     fn test_round_trip_large() {
-        let weights: Vec<f32> = (0..1000).map(|i| {
-            match i % 3 {
+        let weights: Vec<f32> = (0..1000)
+            .map(|i| match i % 3 {
                 0 => 1.5f32,
                 1 => -2.0f32,
                 _ => 0.01f32,
-            }
-        }).collect();
+            })
+            .collect();
         let packed = pack(&weights);
         let unpacked = unpack(&packed, weights.len());
         for (i, &v) in unpacked.iter().enumerate() {

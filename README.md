@@ -12,7 +12,14 @@ Ternary quantization (weights constrained to {-1, 0, +1}) has emerged as an effe
 
 A ternary weight needs exactly 2 bits to store (3 states: 00=-1, 01=0, 10=+1, 11=unused). A u32 holds 16 such values. That's 16× compression from f32 (32 bits per weight → 2 bits per weight). This isn't lossless — you're discarding magnitude information — but that's the whole point of ternary quantization. You already decided to throw away precision. The checkpoint format should reflect that decision end-to-end.
 
-The missing piece is integrity. If a single bit flips in a 400 MB checkpoint, you get silent model corruption. A SHA-256 Merkle tree over the packed data gives you O(log n) corruption detection — check the root hash once at load time, and if it fails, drill down to the specific 256-word chunk that's corrupted.
+The missing piece is integrity. If a single bit flips in a 400 MB checkpoint, you get silent model corruption. A SHA-256 Merkle tree over the packed data detects it: the root hash is checked once at load time.
+
+## Install
+
+```toml
+[dependencies]
+ternary-checkpoint = "0.2"
+```
 
 ## How It Works
 
@@ -36,7 +43,7 @@ A 100M-parameter model: 100M × 2 bits = 200 Mb = 25 MB. From 400 MB.
 
 ### Calibrate (optimal threshold)
 
-The default threshold of 0.2 works for weights initialized with standard methods, but the optimal threshold minimizes MSE between original and quantized weights. The `Calibrator` does a grid search over 50 threshold values between 0 and 80% of the maximum absolute weight, picking the one with lowest MSE.
+The default threshold of 0.2 works for weights initialized with standard methods, but the optimal threshold minimizes MSE between original and quantized weights. The `Calibrator` tries every possible cut and picks the threshold and scale that together give the lowest MSE after loading. The manager does this for each channel when per-channel scaling is on.
 
 Scaling factors preserve magnitude information:
 - **Per-tensor**: mean |w| over all non-zero-quantized weights
@@ -44,16 +51,18 @@ Scaling factors preserve magnitude information:
 
 ### Merkle Tree
 
-Packed data is split into 256-word chunks (1024 bytes each). Each chunk is SHA-256 hashed to form a leaf. Internal nodes hash the concatenation of their children. The root hash is stored in the checkpoint header.
+Packed data is split into 256-word chunks (1024 bytes each). Each chunk is SHA-256 hashed to form a leaf. Internal nodes hash the concatenation of their children. The root hash of the data is then hashed together with the header and the scales, and stored in the file.
 
-On load, the tree is rebuilt and the root is compared. A single bit flip in any chunk changes that leaf's hash, which propagates up to the root. Corrupted chunks can be identified individually via `verify_chunk()`.
+On load, the hash is recomputed and compared, so a changed byte anywhere in the file is an error. The file stores only the final hash. `verify_chunk()` can locate a bad chunk if you still hold a tree built from good data. This detects damage, not deliberate tampering: there is no secret key.
+
+Files written by version 0.1 still load. Their hash covers the packed data only, so damage to their header or scales is not detected.
 
 ### Binary Format
 
 ```
 ┌─────────────────────────────┐
 │ TERN magic (4 bytes)        │
-│ Version: u32                │
+│ Version: u32 (2)            │
 │ Shape: Vec<usize>           │
 │ Num trits: usize            │
 │ Threshold: f32              │
@@ -61,7 +70,7 @@ On load, the tree is rebuilt and the root is compared. A single bit flip in any 
 │ Num packed words: usize     │
 │ Scales: Vec<f32>            │
 │ Packed data: Vec<u32>       │
-│ Merkle root: [u8; 32]      │
+│ Root hash: [u8; 32]         │
 └─────────────────────────────┘
 ```
 
@@ -70,12 +79,18 @@ Serialized with bincode (compact, no schema overhead). The `TERN` magic header p
 ### Checkpoint Manager
 
 `CheckpointManager` handles the full lifecycle:
-- **Save**: calibrate threshold → pack → build Merkle tree → write binary + JSON metadata
-- **Load**: read binary → verify Merkle root → unpack with scales → return f32 weights
+- **Save**: calibrate → pack → hash → write binary + JSON metadata, each to a temporary file that is then renamed
+- **Load**: read binary → verify hash → unpack with scales → return f32 weights
 - **Prune**: keep only the N checkpoints with lowest validation loss
 - **Best**: return the checkpoint with lowest validation loss
 
-Metadata (step, validation loss, timestamp) is stored alongside the binary as a `.meta` JSON file. Listing and sorting by loss enables the keep-N-best pruning strategy.
+Metadata (step, validation loss, timestamp) is stored alongside the binary as a `.meta` JSON file. Listing and sorting by loss enables the keep-N-best pruning strategy. `list()` fails if a metadata file is damaged; `scan()` returns the good records and the damaged ones.
+
+### Limits
+
+- At most 2²⁸ weights (`MAX_WEIGHTS`), 2²⁰ channels (`MAX_CHANNELS`) and 64 dimensions (`MAX_DIMS`).
+- Weights and validation loss must be finite.
+- Per-channel saving needs the weight count to divide evenly. Channel `c` is the `c`-th equal block of the weights.
 
 ## Code
 
@@ -133,7 +148,7 @@ let unpacked = unpack(&packed, 16);
 
 **Why 2 bits and not 1.58?** Some ternary schemes use log₂(3) ≈ 1.58 bits via arithmetic coding. The problem: you lose random access. With 2-bit packing, extracting trit #5 from a packed word is `(word >> 10) & 0b11` — O(1), branchless, no bitstream state. Arithmetic coding requires sequential decoding. For checkpoint loading (where you need random access to specific layers), 2-bit trit extraction is strictly better despite the 27% overhead.
 
-**Why 256-word chunks for the Merkle tree?** 256 words = 1024 bytes = a single page on most systems. This means leaf hashing never crosses a page boundary, and corrupted chunks align with filesystem blocks. Smaller chunks (e.g., 16 words) would increase the tree depth without adding detection granularity — you still need to re-transmit or re-derive the entire chunk.
+**Why 256-word chunks for the Merkle tree?** 256 words = 1024 bytes, which keeps the tree small. Smaller chunks (e.g., 16 words) would increase the tree depth without adding detection granularity — you still need to re-transmit or re-derive the entire chunk.
 
 **Why bincode and not a custom binary format?** Bincode gives us compact serialization with no framing overhead, and it's deterministic — the same struct always produces the same bytes, which is essential for reproducible Merkle roots. A custom format would need to handle endianness, alignment, and padding manually. Bincode handles all of that. The `TERN` magic header provides format identification at zero cost.
 
@@ -143,7 +158,6 @@ let unpacked = unpack(&packed, 16);
 
 ## Stats
 
-- 46 tests, all passing
 - Pure safe Rust, zero unsafe blocks
 - Dependencies: `serde`, `serde_json`, `thiserror`, `sha2`, `bincode`
 - Dev dependencies: `tempfile`
