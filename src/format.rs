@@ -1,11 +1,15 @@
-use crate::merkle::Hash;
+use crate::merkle::{Hash, MerkleTree};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 /// Magic bytes for the checkpoint format: "TERN" in ASCII.
-const MAGIC: [u8; 4] = [b'T', b'E', b'R', b'N'];
+const MAGIC: [u8; 4] = *b"TERN";
 
-/// Current format version.
+/// Version written by [`TernaryCheckpoint::new`]: `merkle_root` covers the packed data only.
 const VERSION: u32 = 1;
+
+/// Version written by `CheckpointManager`: `merkle_root` also covers the header and scales.
+pub const VERSION_SEALED: u32 = 2;
 
 /// Checkpoint header containing metadata.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -51,7 +55,7 @@ impl CheckpointHeader {
         if self.magic != MAGIC {
             return Err(FormatError::InvalidMagic(self.magic));
         }
-        if self.version != VERSION {
+        if self.version != VERSION && self.version != VERSION_SEALED {
             return Err(FormatError::UnsupportedVersion(self.version));
         }
         Ok(())
@@ -104,6 +108,28 @@ impl TernaryCheckpoint {
         }
     }
 
+    /// Make this a version 2 checkpoint, whose `merkle_root` covers everything.
+    pub fn seal(&mut self) {
+        self.header.version = VERSION_SEALED;
+        self.merkle_root = self.digest();
+    }
+
+    /// Whether `merkle_root` matches the contents, for either version.
+    pub fn verify(&self) -> bool {
+        if self.header.version == VERSION_SEALED {
+            self.merkle_root == self.digest()
+        } else {
+            MerkleTree::verify(&self.packed_data, &self.merkle_root)
+        }
+    }
+
+    fn digest(&self) -> Hash {
+        let data_root = MerkleTree::build(&self.packed_data).root();
+        let bytes = bincode::serialize(&(&self.header, &self.scales, data_root))
+            .expect("these types always serialize");
+        Sha256::digest(bytes).into()
+    }
+
     /// Serialize the checkpoint to bytes.
     pub fn serialize(&self) -> Result<Vec<u8>, FormatError> {
         self.header.validate()?;
@@ -117,6 +143,13 @@ impl TernaryCheckpoint {
             bincode::deserialize(data).map_err(|e| FormatError::Serialization(e.to_string()))?;
 
         checkpoint.header.validate()?;
+
+        if checkpoint.header.version == VERSION_SEALED {
+            let exact = bincode::serialized_size(&checkpoint).ok() == Some(data.len() as u64);
+            if !exact || !checkpoint.verify() {
+                return Err(FormatError::TruncatedData);
+            }
+        }
 
         Ok(checkpoint)
     }

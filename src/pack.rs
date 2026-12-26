@@ -84,9 +84,12 @@ pub fn pack_ternary(ternary: &[i8]) -> Vec<u32> {
 }
 
 /// Extract a single trit from a packed u32 at the given position (0-15).
-/// Returns -1, 0, or +1.
+/// Returns -1, 0, or +1. A position past 15 gives 0.
 #[inline]
 pub fn extract_trit(word: u32, pos: usize) -> i8 {
+    if pos >= 16 {
+        return 0;
+    }
     let bits = ((word >> (pos * 2)) & 0b11) as u8;
     match bits {
         0b00 => -1,
@@ -175,8 +178,8 @@ mod tests {
         let ternary: Vec<i8> = vec![-1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1];
         let result = pack_ternary(&ternary);
         assert_eq!(result.len(), 1);
-        for i in 0..16 {
-            assert_eq!(extract_trit(result[0], i), ternary[i]);
+        for (i, &t) in ternary.iter().enumerate() {
+            assert_eq!(extract_trit(result[0], i), t);
         }
     }
 
@@ -197,7 +200,7 @@ mod tests {
             .map(|i| if i % 2 == 0 { 1.0f32 } else { -1.0f32 })
             .collect();
         let result = pack(&weights);
-        assert_eq!(result.len(), (1000 + 15) / 16); // 63
+        assert_eq!(result.len(), 1000_usize.div_ceil(16)); // 63
         for i in 0..1000 {
             let expected: i8 = if i % 2 == 0 { 1 } else { -1 };
             let word_idx = i / 16;
